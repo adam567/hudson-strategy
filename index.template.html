@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, nocache">
+<meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="bingbot" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Restricted</title>
+<style>
+  :root {
+    --bg: #faf8f4;
+    --ink: #1d1d1f;
+    --muted: #6b6b70;
+    --rule: #e6e2d8;
+    --accent: #6b4f2a;
+    --accent-soft: #f4ecd8;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); color: var(--ink); }
+  body {
+    font: 16px/1.55 ui-serif, Georgia, "Iowan Old Style", "Apple Garamond", "Palatino Linotype", "Times New Roman", serif;
+    margin: 0; padding: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 24px 96px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; line-height: 1.25; margin: 36px 0 12px; letter-spacing: -0.005em; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  h3 { font-size: 16px; line-height: 1.3; margin: 22px 0 8px; color: var(--accent); font-weight: 600; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px 0; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  .lede { color: var(--muted); margin-bottom: 24px; }
+  .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 14px 16px; border-radius: 4px; margin: 18px 0 28px; }
+  .callout p { margin: 0; }
+  .closing { color: var(--muted); margin-top: 18px; }
+  form { display: block; margin-top: 16px; padding: 18px; background: #fff; border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+  input[type=text], textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px;
+    font: inherit; background: #fdfcf8; resize: vertical;
+  }
+  input[type=text]:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  button {
+    margin-top: 16px; padding: 10px 18px; background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+    font: 600 15px/1 -apple-system, "Segoe UI", system-ui, sans-serif; cursor: pointer;
+  }
+  button:hover { background: #503c1f; }
+  .formnote { color: var(--muted); font-size: 13px; margin-top: 12px; line-height: 1.5; }
+
+  /* Lock screen */
+  #lock {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  #lock .box {
+    max-width: 380px; width: 100%; background: #fff; border: 1px solid var(--rule);
+    border-radius: 10px; padding: 28px; box-shadow: var(--shadow); text-align: center;
+  }
+  #lock h1 { font-size: 18px; margin-bottom: 4px; }
+  #lock p { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  #lock input[type=password] {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px;
+    font: 16px ui-serif, Georgia, serif; background: #fdfcf8; text-align: center;
+  }
+  #lock input[type=password]:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #lock button { width: 100%; margin-top: 12px; }
+  #lock .err { color: #a3341a; font-size: 13px; margin-top: 10px; min-height: 18px; }
+  #content { display: none; }
+  .ok #lock { display: none; }
+  .ok #content { display: block; }
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div class="box">
+    <h1>This page is private</h1>
+    <p>For the intended recipient. Enter the passphrase you were given.</p>
+    <form id="unlock" autocomplete="off">
+      <input id="pw" type="password" autocomplete="current-password" autofocus placeholder="Passphrase">
+      <button type="submit">Unlock</button>
+      <div class="err" id="err">&nbsp;</div>
+    </form>
+  </div>
+</div>
+
+<main id="content"></main>
+
+<script id="blob" type="application/json">__BLOB_JSON__</script>
+<script>
+(function() {
+  const blob = JSON.parse(document.getElementById('blob').textContent);
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function deriveKey(password) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey(
+      "raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: b64ToBytes(blob.salt), iterations: blob.iter, hash: "SHA-256" },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+  }
+
+  async function tryUnlock(password) {
+    try {
+      const key = await deriveKey(password);
+      const pt = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: b64ToBytes(blob.iv) },
+        key,
+        b64ToBytes(blob.ct)
+      );
+      const html = new TextDecoder().decode(pt);
+      document.getElementById('content').innerHTML = html;
+      document.body.classList.add('ok');
+      document.title = "Hudson Senior-Parent Lead Strategy";
+      const u = document.getElementById('updated');
+      if (u) u.textContent = new Date().toLocaleDateString('en-US', {year:'numeric', month:'long', day:'numeric'});
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  document.getElementById('unlock').addEventListener('submit', async function(ev) {
+    ev.preventDefault();
+    const pw = document.getElementById('pw').value;
+    const err = document.getElementById('err');
+    err.textContent = '';
+    const ok = await tryUnlock(pw);
+    if (!ok) {
+      err.textContent = "That passphrase didn't work.";
+      document.getElementById('pw').select();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

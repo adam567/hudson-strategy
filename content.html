@@ -1,0 +1,148 @@
+<div class="content-inner">
+
+<h1>Hudson Senior-Parent Lead Strategy</h1>
+<p class="lede">A working recommendation. Last updated <span id="updated">today</span>.</p>
+
+<div class="callout">
+  <p><strong>What this is.</strong> You asked whether we could turn the same kind of pipeline that found family-law attorneys into one that finds parents whose youngest child is graduating &mdash; the empty-nester listing window. Before I started building anything, I wrote up the problem and asked two independent AI advisors (Google Gemini and OpenAI Codex) to peer-review the approach. They came back with strong, mostly-overlapping pushback on my first instinct, and I want to walk you through what they said before any code gets written, because <em>you&rsquo;re the one who knows this market and these families</em>. I&rsquo;m the data plumber. The strategy needs your eye.</p>
+</div>
+
+<h2>1. The big reframe</h2>
+
+<p>My first instinct was: scrape everything &mdash; sports rosters, debate results, school papers, NHS inductions, college signing day &mdash; triangulate the senior class, then join to the county auditor for ownership.</p>
+
+<p>Both advisors pushed back on that, hard, and I think they&rsquo;re right. Their argument:</p>
+
+<ul>
+  <li><strong>The universe is small.</strong> All the schools in scope &mdash; Hudson, Walsh Jesuit, Hoban, Seton, St. V-M, Western Reserve Academy, Stow, Aurora, Twinsburg, Revere, CVCA &mdash; together graduate maybe 1,000&ndash;1,500 seniors per year.</li>
+  <li><strong>Crawlers are brittle.</strong> MaxPreps explicitly forbids scraping in their terms. Local newspapers do too. The school sites change constantly. Maintaining a weekly crawler for one realtor in one market doesn&rsquo;t pencil.</li>
+  <li><strong>The interesting question isn&rsquo;t who has a senior &mdash; it&rsquo;s whose senior is the <em>last</em> one at home.</strong> And that question is fundamentally about household composition, not about rosters.</li>
+</ul>
+
+<p>So the recommended architecture flips: <strong>start with the property, layer household composition on top, and only use student data as a confirmation signal on the top 100&ndash;200 households</strong>, which is small enough to verify by hand.</p>
+
+<h2>2. The data spine I&rsquo;d actually build</h2>
+
+<p>Three layers, in order:</p>
+
+<h3>Layer 1 &mdash; Property anchor (free, public records)</h3>
+<p>Same playbook as the attorney pipeline. Pull from Summit County Fiscal Office, Portage County Auditor, and Cuyahoga County Fiscal Officer&rsquo;s MyPlace. Filter to:</p>
+<ul>
+  <li>Owner-occupied single-family in your service zips (44236, 44224, 44067, 44087, 44202, 44286, 44056, etc.)</li>
+  <li>15+ years owned (proxy for built-up equity and life-stage settling)</li>
+  <li>Top-quartile estimated value within the school zone</li>
+  <li>Square footage that hints at &ldquo;family home&rdquo; rather than starter or empty-nest replacement &mdash; roughly 2,800+ sq ft</li>
+</ul>
+<p>That alone gets you a few thousand candidate households across the footprint. This layer is the cheap part and doesn&rsquo;t involve any minor.</p>
+
+<h3>Layer 2 &mdash; Household-composition overlay (paid, the leverage point)</h3>
+<p>This is the part both advisors converged on. Instead of crawling rosters to figure out who has a senior, <em>buy a list of households with children-in-residence age data</em> and use it as a <strong>negative filter</strong>: drop the households that have a child under 16 in residence, because those parents aren&rsquo;t the empty-nester segment regardless of whether one of their kids is graduating.</p>
+<p>Two paths the advisors suggested, and I&rsquo;d evaluate both:</p>
+<ul>
+  <li><strong>Compiled consumer list vendors</strong> &mdash; Caldwell List, DataMasters, Plum Grove. They sell households selectable by child-age band, length of residence, and home-value tier. Roughly $0.04&ndash;$0.10 per name. For our footprint, that&rsquo;s a couple hundred dollars one-time.</li>
+  <li><strong>Data append services</strong> &mdash; Melissa Personator can take a list of addresses and append &ldquo;presence of children&rdquo; / &ldquo;age range of children&rdquo; on a per-record basis. Their own docs admit the child-age append rate is only 10&ndash;20%, so it&rsquo;s additive, not a one-shot solution.</li>
+  <li><strong>Ohio voter file</strong> &mdash; this one was Gemini&rsquo;s strongest specific call. Ohio voter records include birth year and registration date. By joining the auditor&rsquo;s parcel-owner data to the Secretary of State voter file, we can see how many adults live at the address and how old they are. A house where the only registered voters are two 50-somethings, owned since 2008, with a senior surnamed match in the school records, is a high-confidence empty-nester candidate. Voter data is generally available through bulk requests or vendors like L2 Political (~$500 for the regional file).</li>
+</ul>
+<p>I&rsquo;d try the voter-file approach first because it&rsquo;s Ohio-specific, accurate, and re-runnable. The compiled list is the backup.</p>
+
+<h3>Layer 3 &mdash; Senior confirmation (manual, top of funnel only)</h3>
+<p>Once we have ~150&ndash;300 high-equity, long-tenure, no-younger-children-detected households, <em>then</em> we manually confirm a graduating senior using:</p>
+<ul>
+  <li>School-published NHS induction lists, scholarship announcements, college-signing-day press releases on official school/diocesan domains (these are the highest-yield, lowest-ToS-risk sources &mdash; they almost always say &ldquo;daughter of John and Mary Smith&rdquo;)</li>
+  <li>Senior banquet programs, graduation supplements, awards lists</li>
+</ul>
+<p>This is one afternoon of work per school per year, not a weekly crawler. <strong>MaxPreps and OHSAA we just stay off of</strong> &mdash; ToS-prohibited and the parent-name yield is poor anyway.</p>
+
+<h2>3. The timing question (this surprised me)</h2>
+
+<p>I had assumed graduation week was the moment. Both advisors disagreed, and they pointed at the same window:</p>
+
+<ol>
+  <li><strong>Primary &mdash; late July through September.</strong> The decision is final, the deposit is paid, the kid&rsquo;s either packing or already at school. The house feels different for the first time. The downsizing conversation actually lands. Codex called this &ldquo;the silent house&rdquo; window. <em>This is the listing-conversation window.</em></li>
+  <li><strong>Planning &mdash; January through March of senior year.</strong> Not a hard ask. This is when high-equity parents start mentally penciling out the math, especially when FAFSA and college-cost letters arrive. Right time for content &mdash; an &ldquo;equity options&rdquo; or &ldquo;Florida/Carolinas relocation checklist&rdquo; piece &mdash; not a sales call.</li>
+  <li><strong>Reactivation &mdash; mid-November through early January.</strong> First Thanksgiving and Christmas after move-out. Real emotional trigger for households that didn&rsquo;t move in the fall. Sets up a spring listing.</li>
+</ol>
+
+<p>Codex specifically called out <strong>mid-May through late June as a bad window</strong> &mdash; prom, finals, graduation, parties, college orientation logistics. Attention is fragmented. You&rsquo;ll get responses, but not focused ones.</p>
+
+<p>The implication for the dashboard: don&rsquo;t just rank households &mdash; surface them <em>into a window</em>. A household where a senior was confirmed in March 2026 should ascend to the top of the queue in late July 2026, fall back in October, and resurface in mid-November.</p>
+
+<h2>4. What I&rsquo;d actually build</h2>
+
+<p>Scoped down, this becomes a much smaller and more honest piece of software:</p>
+
+<ul>
+  <li><strong>One-time:</strong> the property-filter pull from the three county auditors. Same code pattern as your attorney work. Probably 2&ndash;3 days.</li>
+  <li><strong>One-time per year:</strong> the household-composition overlay (buy or voter-file join). Half a day to wire up, recurring annually.</li>
+  <li><strong>One-time per school per year:</strong> the senior-confirmation pass on the top ~300 households &mdash; this is hand-curation against 5&ndash;10 official school PDFs. One afternoon in spring, one afternoon in summer.</li>
+  <li><strong>Weekly:</strong> just rescore and re-rank by the trigger-window calendar. The data underneath barely changes.</li>
+  <li><strong>Output:</strong> a static dashboard like your existing one &mdash; ranked A/B/C, dossier per household, which window they&rsquo;re currently in, what the suggested next-touch is.</li>
+</ul>
+
+<p><strong>The dashboard centers on adults.</strong> Per the ethical guardrail both advisors emphasized: minor names live only as join keys during processing, never as fields shown in the dashboard. What you see is &ldquo;the Smith household, 1234 Maple, 17 yrs owned, senior at Hudson High, late-summer window opens July 25.&rdquo; That&rsquo;s it.</p>
+
+<h2>5. The bigger play (this is where I want your read most)</h2>
+
+<p>Both advisors made the same argument at the end of their reviews, and it&rsquo;s the part I most want your reaction to: <strong>at this scale, the data pipeline may not be your highest-leverage move.</strong></p>
+
+<p>Their pitch: position yourself as <em>the empty-nester transition specialist</em> for the Hudson area &mdash; not as a generalist who happens to have a list. Specifically:</p>
+
+<ul>
+  <li><strong>Direct mail to high-equity, long-tenure homeowners</strong> with messaging built specifically around &ldquo;what to do with the family home after the last child leaves&rdquo; &mdash; tax basis, downsizing math, Florida/Carolinas relocation checklist, aging-parent considerations. This needs no minor data at all and reaches a wider universe than the precision dashboard.</li>
+  <li><strong>Partnerships with adjacent professionals</strong> &mdash; college consultants, estate planners, financial advisors, senior-move managers, family-law attorneys. These people hear the move conversation 3&ndash;6 months before you would.</li>
+  <li><strong>A small in-person event series</strong> &mdash; &ldquo;Next Chapter&rdquo; seminars covering downsizing, capital-gains considerations on a long-held primary residence, the relocation checklist. Hold one in spring (planning audience) and one in late summer (decision audience). The seminar is the lead magnet.</li>
+  <li><strong>Booster club / PTO / parent-network sponsorship</strong> at the target schools &mdash; this is trust-building inside the actual community rather than mining it.</li>
+</ul>
+
+<p>The honest read: a beautiful ranked dashboard might tell you who to call. But the seminar + mailer + partnership network might generate <em>more transactions</em> in the same year, with less brittleness, and would be on-brand in a way a cold list never can be.</p>
+
+<p>I think the right answer is &ldquo;both, in this order&rdquo; &mdash; start the positioning play in Q3 because it&rsquo;s slower-build, ship the dashboard alongside as a force multiplier. But you know your market. Tell me where this lands wrong.</p>
+
+<h2>6. Open questions for you</h2>
+
+<p>Below is a short feedback form. I&rsquo;d especially like your take on:</p>
+
+<ul>
+  <li>Is the &ldquo;youngest child = move trigger&rdquo; hypothesis even right in your experience? How often does it actually show up that way vs. some other life event?</li>
+  <li>Late-July-through-September as the listing-conversation window &mdash; does that match what you see, or are the parents already gone mentally by graduation?</li>
+  <li>Walsh Jesuit, Hoban, St. V-M &mdash; are those families actually in your service area, or do they tend to live closer to the school and out of the Hudson footprint?</li>
+  <li>What private-school feeders did I miss? (Old Trail K-8 was on my list. Anything else?)</li>
+  <li>The seminar / partnership play &mdash; is that something you&rsquo;d actually want to do, or do you want a list to call?</li>
+</ul>
+
+<p class="closing">If a couple of these feel off, that&rsquo;s the most useful feedback you could give me &mdash; the data-engineering part is fine; what we have to get right is which households are actually worth surfacing and when. &mdash;Adam</p>
+
+<h2>Your feedback</h2>
+
+<form id="fb" action="https://formsubmit.co/ascavone@nctl.com" method="POST">
+  <input type="hidden" name="_subject" value="Hudson strategy page feedback">
+  <input type="hidden" name="_captcha" value="false">
+  <input type="hidden" name="_template" value="table">
+  <input type="text" name="_honey" style="display:none">
+
+  <label for="who">Your name (optional)</label>
+  <input id="who" name="who" type="text" autocomplete="name">
+
+  <label for="hypothesis">Does the &ldquo;last-child = move&rdquo; hypothesis match your experience? What pattern do you actually see?</label>
+  <textarea id="hypothesis" name="hypothesis" rows="4"></textarea>
+
+  <label for="timing">The late-July-through-September window &mdash; right, wrong, or partially right?</label>
+  <textarea id="timing" name="timing" rows="3"></textarea>
+
+  <label for="schools">Which schools / feeders should I add or drop from the target list?</label>
+  <textarea id="schools" name="schools" rows="3"></textarea>
+
+  <label for="approach">Of the two paths &mdash; the precision dashboard vs. the seminar &amp; partnership positioning play &mdash; which feels more useful to you, and why?</label>
+  <textarea id="approach" name="approach" rows="4"></textarea>
+
+  <label for="missing">What am I missing? Anything I&rsquo;ve gotten clearly wrong?</label>
+  <textarea id="missing" name="missing" rows="4"></textarea>
+
+  <label for="next">If we were to do exactly one thing this month, what would you want it to be?</label>
+  <textarea id="next" name="next" rows="3"></textarea>
+
+  <button type="submit">Send to Adam</button>
+  <p class="formnote">Sends straight to my inbox (ascavone@nctl.com). The first time it&rsquo;s submitted, FormSubmit will send me a one-time confirmation email I have to click before delivery starts &mdash; once that&rsquo;s done, all future submissions just arrive normally. Nothing from this page is indexed or stored anywhere else.</p>
+</form>
+
+</div>
